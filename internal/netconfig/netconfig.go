@@ -942,7 +942,7 @@ func NewEntry(ip net.IP, port uint16, verdict expr.VerdictKind) nftables.SetElem
 	}
 }
 
-func applyIPV6Allow(dir string, c *nftables.Conn, table *nftables.Table, set *nftables.Set) error {
+func applyIPV6Allow(dir string, c *nftables.Conn, set *nftables.Set) error {
 	b, err := os.ReadFile(filepath.Join(dir, "ipv6.portforwardings.json"))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -969,7 +969,7 @@ func applyIPV6Allow(dir string, c *nftables.Conn, table *nftables.Table, set *nf
 func setupIPV6Filter(dir string, c *nftables.Conn, table *nftables.Table, chain *nftables.Chain) (*nftables.Set, error) {
 	set := &nftables.Set{
 		Table:         table,
-		Name:          "ipv6allow",
+		Name:          filterMap,
 		IsMap:         true,
 		Concatenation: true,
 		KeyType:       nftables.MustConcatSetType(nftables.TypeIP6Addr, nftables.TypeInetService),
@@ -977,7 +977,7 @@ func setupIPV6Filter(dir string, c *nftables.Conn, table *nftables.Table, chain 
 	}
 	err := c.AddSet(set, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create the map ipv6allow: %v", err)
+		return nil, fmt.Errorf("failed to create the map %s: %v", filterMap, err)
 	}
 
 	c.AddRule(&nftables.Rule{
@@ -1205,6 +1205,7 @@ const (
 	ipv6Chain   = "router7-ipv6-allow"
 	natTable    = "router7-nat"
 	filterTable = "router7-filter"
+	filterMap   = "ipv6allow"
 )
 
 // Only update port forwarding if there are existing rules.
@@ -1259,11 +1260,11 @@ func updatePortforwardingsOnly(dir, ifname string) error {
 	}
 
 	c.FlushChain(allowChain)
-	set, err := c.GetSetByName(filter, "ipv6Allow")
+	set, err := c.GetSetByName(filter, filterMap)
 	if err != nil {
-		return fmt.Errorf("unable to find ipv6Allow map: %w", err)
+		return fmt.Errorf("unable to find %s map: %w", filterMap, err)
 	}
-	if err := applyIPV6Allow(dir, c, filter, set); err != nil {
+	if err := applyIPV6Allow(dir, c, set); err != nil {
 		fmt.Println(fmt.Errorf("fail to setup ipv6 filter: %w", err))
 		return nil
 	}
@@ -1440,7 +1441,7 @@ func applyFirewall(dir, ifname string) error {
 		fmt.Printf("Failed to setup ipv6 firewall: %v\n", err)
 	}
 
-	if err := applyIPV6Allow(dir, c, filter, set); err != nil {
+	if err := applyIPV6Allow(dir, c, set); err != nil {
 		fmt.Printf("Failed to apply ipv6 firewall: %v\n", err)
 	}
 
