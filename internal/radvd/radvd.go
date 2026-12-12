@@ -152,10 +152,10 @@ func (s *Server) UpdateDNS(u netlink.NeighUpdate) error {
 	if err != nil {
 		return err
 	}
-	err = os.WriteFile("/perm/radvd.addresses.json", buf.Bytes(), 0o600)
-	if err != nil {
-		return err
-	}
+	// err = os.WriteFile("/perm/radvd.addresses.json", buf.Bytes(), 0o600)
+	// if err != nil {
+	// 	return err
+	// }
 	if err := notify.Process("/user/dnsd", syscall.SIGUSR1); err != nil {
 		log.Printf("notifying dnsd: %v", err)
 	}
